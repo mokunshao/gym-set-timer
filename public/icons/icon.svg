@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" rx="112" fill="#0b0d10"/>
+  <!-- 三条横条 = 三组：前两组完成（亮绿），第三组待做（描边） -->
+  <rect x="104" y="92" width="304" height="96" rx="48" fill="#b6f03a"/>
+  <rect x="104" y="208" width="304" height="96" rx="48" fill="#b6f03a"/>
+  <rect x="112" y="324" width="288" height="80" rx="40" fill="none" stroke="#3a4149" stroke-width="16"/>
+</svg>

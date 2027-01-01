@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- maskable 版本：背景铺满，图案缩小到 80% 安全区内 -->
+  <rect width="512" height="512" fill="#0b0d10"/>
+  <g transform="translate(256 256) scale(0.78) translate(-256 -256)">
+    <rect x="104" y="92" width="304" height="96" rx="48" fill="#b6f03a"/>
+    <rect x="104" y="208" width="304" height="96" rx="48" fill="#b6f03a"/>
+    <rect x="112" y="324" width="288" height="80" rx="40" fill="none" stroke="#3a4149" stroke-width="16"/>
+  </g>
+</svg>

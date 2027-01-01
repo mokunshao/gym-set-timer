@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#0b0d10">
+<meta name="color-scheme" content="dark">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="组数计时">
+<title>组数计时</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body data-phase="ready" data-screen="plan">
+
+<!-- ========== 计划页 ========== -->
+<section id="screen-plan" class="screen">
+  <header class="topbar">
+    <h1>今日计划</h1>
+    <button id="btn-templates" class="ghost">模板</button>
+  </header>
+  <main class="plan-main">
+    <ol id="exercise-list" class="exercise-list"></ol>
+    <div class="plan-actions">
+      <button id="btn-add" class="secondary">＋ 添加动作</button>
+      <button id="btn-bulk" class="secondary">批量导入</button>
+    </div>
+    <div id="bulk-panel" class="panel hidden">
+      <textarea id="bulk-input" class="text-input" placeholder="每行一个动作，格式：名称+组数x个数&#10;&#10;杠铃深蹲4x8&#10;腿举5x8（5秒离心）&#10;卧推4x8/120"></textarea>
+      <div class="hint">支持「4x8」「4×8」「4x8/120」（斜杠后为休息秒数，不写默认 90 秒）。识别不了的行会跳过。</div>
+      <div class="panel-actions">
+        <button id="btn-bulk-cancel" class="ghost">取消</button>
+        <button id="btn-bulk-apply" class="primary sm">解析并替换</button>
+      </div>
+    </div>
+  </main>
+  <footer class="bottombar">
+    <button id="btn-start" class="primary">开始训练</button>
+  </footer>
+</section>
+
+<!-- ========== 训练页 ========== -->
+<section id="screen-workout" class="screen hidden">
+  <header class="workout-head">
+    <button id="btn-finish" class="ghost">结束</button>
+    <div class="ex-meta">
+      <div id="w-ex-name" class="w-name"></div>
+      <div id="w-ex-sub" class="ex-sub"></div>
+    </div>
+    <div id="w-elapsed" class="elapsed">0:00</div>
+  </header>
+  <div id="w-note-wrap" class="note-wrap hidden"><span id="w-note"></span></div>
+  <main class="workout-main">
+    <div id="w-dots" class="dots"></div>
+    <div id="view-ready" class="center">
+      <div class="huge">第 <span id="w-set" class="num">1</span> 组</div>
+      <div id="w-sets-total" class="sub">共 4 组</div>
+      <div class="reps"><span id="w-reps" class="num">8</span> 个</div>
+    </div>
+    <div id="view-rest" class="center hidden">
+      <div class="label">组间休息</div>
+      <div id="w-timer" class="huge">1:30</div>
+      <div class="bar"><div id="w-bar"></div></div>
+      <div id="w-next" class="next"></div>
+    </div>
+  </main>
+  <footer class="bottombar">
+    <button id="btn-complete" class="primary">✓ 完成第 1 组</button>
+    <button id="btn-skip-rest" class="primary hidden">跳过休息</button>
+    <div id="rest-extra" class="row hidden">
+      <button id="btn-plus15" class="secondary">+15 秒</button>
+      <button id="btn-plus30" class="secondary">+30 秒</button>
+    </div>
+    <div id="ready-extra" class="row">
+      <button id="btn-undo" class="ghost">↩ 撤销</button>
+      <button id="btn-skip-ex" class="ghost">跳过本动作</button>
+    </div>
+  </footer>
+</section>
+
+<!-- ========== 完成页 ========== -->
+<section id="screen-done" class="screen hidden">
+  <main class="done-main">
+    <div class="done-emoji">🎉</div>
+    <h2>训练完成</h2>
+    <div id="done-stats" class="done-stats"></div>
+    <div id="done-list" class="done-list"></div>
+  </main>
+  <footer class="bottombar">
+    <button id="btn-again" class="primary">再来一次</button>
+    <button id="btn-edit" class="secondary">修改计划</button>
+  </footer>
+</section>
+
+<!-- ========== 模板弹层 ========== -->
+<div id="tpl-modal" class="modal hidden">
+  <div class="modal-sheet">
+    <h3>训练模板</h3>
+    <div class="row-left">
+      <input id="tpl-name" class="text-input" type="text" placeholder="模板名称，如：第三天 臀腿" maxlength="30" autocomplete="off">
+      <button id="btn-tpl-save" class="secondary sm">保存当前计划</button>
+    </div>
+    <div id="tpl-list" class="tpl-list"></div>
+    <div id="tpl-empty" class="empty">还没有模板。给当前计划起个名字保存，下次一键载入。</div>
+    <button id="btn-tpl-close" class="secondary">关闭</button>
+  </div>
+</div>
+
+<datalist id="exercise-names">
+  <option value="杠铃深蹲"></option><option value="史密斯深蹲"></option><option value="腿举"></option>
+  <option value="腿屈伸"></option><option value="腿弯举"></option><option value="哑铃直腿硬拉"></option>
+  <option value="罗马尼亚硬拉"></option><option value="硬拉"></option><option value="臀桥"></option>
+  <option value="臀推"></option><option value="保加利亚分腿蹲"></option><option value="箭步蹲"></option>
+  <option value="卧推"></option><option value="上斜卧推"></option><option value="下斜卧推"></option>
+  <option value="哑铃卧推"></option><option value="哑铃飞鸟"></option><option value="蝴蝶机夹胸"></option>
+  <option value="双杠臂屈伸"></option><option value="俯卧撑"></option><option value="引体向上"></option>
+  <option value="高位下拉"></option><option value="杠铃划船"></option><option value="哑铃划船"></option>
+  <option value="坐姿划船"></option><option value="直臂下压"></option><option value="耸肩"></option>
+  <option value="推肩"></option><option value="侧平举"></option><option value="前平举"></option>
+  <option value="面拉"></option><option value="弯举"></option><option value="锤式弯举"></option>
+  <option value="三头下压"></option><option value="三头屈伸"></option><option value="卷腹"></option>
+  <option value="平板支撑"></option><option value="提踵"></option><option value="农夫行走"></option>
+</datalist>
+
+<div id="toast" class="toast"></div>
+<script src="app.js"></script>
+</body>
+</html>
