@@ -3,7 +3,15 @@
 //   - 页面（HTML）      网络优先，失败回退缓存  → 新版本上线能及时更新，离线仍能打开
 //   - /assets/*（hash） 缓存优先                → 文件名变了 URL 就变，可以永久缓存
 //   - 其它同源静态资源   先返回缓存、后台更新     → 图标、manifest
+//
+// 这个应用可能部署在根路径（Cloudflare Pages）或子路径（GitHub Pages 的 /<repo>/），
+// 所以所有路径都相对于 SW 自身和它的 scope 计算，不写死。
 const CACHE = 'gym-set-timer-v2'
+const CACHE_PREFIX = 'gym-set-timer-'
+
+const SW_PATH = new URL(self.location.href).pathname
+const SCOPE_PATH = new URL(self.registration.scope).pathname
+const ASSETS_PATH = `${SCOPE_PATH}assets/`
 
 self.addEventListener('install', () => {
   // 不阻塞安装；资源在首次访问时按上面的策略进入缓存
@@ -13,7 +21,13 @@ self.addEventListener('install', () => {
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys()
-      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
+      // 只清理自己旧版本的缓存。GitHub Pages 上多个项目共用同一个 origin，
+      // caches 按 origin 共享，不能动别人的。
+      .then((keys) =>
+        Promise.all(
+          keys.filter((k) => k !== CACHE && k.startsWith(CACHE_PREFIX)).map((k) => caches.delete(k)),
+        ),
+      )
       .then(() => self.clients.claim()),
   )
 })
@@ -60,13 +74,15 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(request.url)
   if (url.origin !== self.location.origin) return
   // sw.js 本身永远走网络
-  if (url.pathname === '/sw.js') return
+  if (url.pathname === SW_PATH) return
+  // 只处理自己 scope 内的请求，不碰同 origin 下其它项目的资源
+  if (!url.pathname.startsWith(SCOPE_PATH)) return
 
   if (request.mode === 'navigate') {
     event.respondWith(networkFirst(request))
     return
   }
-  if (url.pathname.startsWith('/assets/')) {
+  if (url.pathname.startsWith(ASSETS_PATH)) {
     event.respondWith(cacheFirst(request))
     return
   }

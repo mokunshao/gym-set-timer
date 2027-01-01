@@ -1,6 +1,6 @@
-name: Deploy to Cloudflare Pages
+name: Deploy
 
-# 每次推送到 main 自动部署；也可以在 Actions 页面手动触发
+# 每次推送到 main 自动部署到 Cloudflare Pages 和 GitHub Pages；也可以在 Actions 页面手动触发
 on:
   push:
     branches: [main]
@@ -8,10 +8,11 @@ on:
 
 # 同一时刻只有一个生产部署，新的 push 会取消进行中的旧部署
 concurrency:
-  group: pages-production
+  group: deploy-production
   cancel-in-progress: true
 
 jobs:
+  # 构建 → 测试 → 部署 Cloudflare Pages，并把产物留给 GitHub Pages 的 job
   deploy:
     runs-on: ubuntu-latest
     permissions:
@@ -35,11 +36,51 @@ jobs:
       - name: Build（含 tsc 类型检查）
         run: npm run build
 
-      # 需要 repo secret：CLOUDFLARE_API_TOKEN（Cloudflare Pages: Edit 权限）
-      - name: Deploy
+      # 需要 repo secret：CLOUDFLARE_API_TOKEN（Account → Cloudflare Pages → Edit）
+      - name: Deploy to Cloudflare Pages
         uses: cloudflare/wrangler-action@v4
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: b712c32a3c34b670f88ed2631c2d9da5
           command: pages deploy dist --project-name=gym-set-timer
           gitHubToken: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Upload dist for GitHub Pages
+        uses: actions/upload-artifact@v7
+        with:
+          name: dist
+          path: dist
+          retention-days: 1
+
+  # 把同一份产物发布到 https://mokunshao.github.io/gym-set-timer/
+  # 产物用的是相对路径（vite base: './'），所以在子路径下也能正常工作
+  #
+  # GitHub Pages 在免费计划下只对公开仓库开放，所以这个 job 只在仓库为 Public 时运行。
+  # 仓库设为 Public 后，下一次 push 会自动开始部署到 github.io，无需改动此文件。
+  deploy-github-pages:
+    if: github.event.repository.visibility == 'public'
+    needs: deploy
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: dist
+          path: dist
+
+      # _headers 是 Cloudflare 专用的配置文件，GitHub Pages 用不到，不带过去
+      - run: rm -f dist/_headers
+
+      - uses: actions/configure-pages@v6
+
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: dist
+
+      - id: deployment
+        uses: actions/deploy-pages@v5
