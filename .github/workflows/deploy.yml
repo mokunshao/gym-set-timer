@@ -1,0 +1,45 @@
+name: Deploy to Cloudflare Pages
+
+# 每次推送到 main 自动部署；也可以在 Actions 页面手动触发
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+# 同一时刻只有一个生产部署，新的 push 会取消进行中的旧部署
+concurrency:
+  group: pages-production
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      deployments: write
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install
+        run: npm ci
+
+      # 先跑测试和类型检查，失败就不部署，线上不会被坏版本覆盖
+      - name: Test
+        run: npm test
+
+      - name: Build（含 tsc 类型检查）
+        run: npm run build
+
+      # 需要 repo secret：CLOUDFLARE_API_TOKEN（Cloudflare Pages: Edit 权限）
+      - name: Deploy
+        uses: cloudflare/wrangler-action@v4
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: b712c32a3c34b670f88ed2631c2d9da5
+          command: pages deploy dist --project-name=gym-set-timer
+          gitHubToken: ${{ secrets.GITHUB_TOKEN }}
