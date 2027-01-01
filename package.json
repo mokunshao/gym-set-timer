@@ -1,13 +1,27 @@
 {
   "name": "gym-set-timer",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "private": true,
   "description": "健身组数计数器 + 组间休息计时器",
+  "type": "module",
   "scripts": {
-    "dev": "python3 -m http.server 8788 --directory public",
-    "deploy": "wrangler pages deploy public --project-name gym-set-timer"
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview --host 127.0.0.1 --port 8788 --strictPort",
+    "test": "vitest run",
+    "deploy": "npm run build && wrangler pages deploy dist --project-name gym-set-timer"
+  },
+  "dependencies": {
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
   },
   "devDependencies": {
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.4.0",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6",
+    "vitest": "^5.1.2",
     "wrangler": "^3"
   }
 }
