@@ -35,7 +35,8 @@ export function useRestNotification() {
 
   const notify = useCallback(async (title: string, body: string): Promise<boolean> => {
     if (!supported || Notification.permission !== 'granted') return false
-    if (document.visibilityState === 'visible') return false
+    // 页面可见且窗口有焦点 = 用户正在看计时器，只响铃；否则（切走 / 最小化 / 被别的窗口盖住）推通知
+    if (document.visibilityState === 'visible' && document.hasFocus()) return false
     const options: NotificationOptions = {
       body,
       icon: './icons/icon-192.png',
