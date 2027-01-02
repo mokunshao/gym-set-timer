@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNow } from '../hooks/useNow'
+import { useRestPip, type PipSnapshot } from '../hooks/useRestPip'
 import { useWakeLock } from '../hooks/useWakeLock'
 import {
   addRest, advance, completeSet, exerciseLabel, finish, planProgress, skipExercise, skipRest,
@@ -20,10 +21,12 @@ interface WorkoutScreenProps {
   onNotify: () => void
   /** 权限已拿到（按钮文案变成「测试」） */
   notifyReady: boolean
+  /** 轻提示（画中画开不了之类） */
+  onToast: (msg: string) => void
 }
 
 export function WorkoutScreen({
-  plan, session, onSessionChange, onCue, onOpenPlan, onNotify, notifyReady,
+  plan, session, onSessionChange, onCue, onOpenPlan, onNotify, notifyReady, onToast,
 }: WorkoutScreenProps) {
   const now = useNow(true)
   useWakeLock(true)
@@ -46,6 +49,41 @@ export function WorkoutScreen({
   sessionRef.current = session
   const planRef = useRef(plan)
   planRef.current = plan
+
+  // 画中画的显示内容：用 ref 读最新数据，切到别的 app 后小窗也能自己往下走
+  const pipSnapshot = useCallback((): PipSnapshot => {
+    const s = sessionRef.current
+    const p = planRef.current
+    const idx = p.findIndex((e) => e.id === s.activeExId)
+    const cur = p[idx]
+    const curProgress = planProgress(s, p)[idx]
+    if (!cur || !curProgress) {
+      return { label: '训练', main: '--:--', sub: '', ratio: 0, urgent: false }
+    }
+    if (s.phase === 'rest' && s.restEndAt !== null) {
+      const left = Math.max(0, s.restEndAt - Date.now())
+      return {
+        label: '组间休息',
+        main: fmtClock(left),
+        sub: upNextText(s, p),
+        ratio: s.restMs > 0 ? left / s.restMs : 0,
+        urgent: left > 0 && left <= 5000,
+      }
+    }
+    return {
+      label: exerciseLabel(cur),
+      main: `第 ${curProgress.done + 1} 组`,
+      sub: `共 ${cur.sets} 组 × ${cur.reps} 个`,
+      ratio: 0,
+      urgent: false,
+    }
+  }, [])
+  const pip = useRestPip(pipSnapshot)
+
+  const togglePip = useCallback(async () => {
+    const r = await pip.toggle()
+    if (!r.ok) onToast(`${r.reason ?? '画中画打不开'}，可以改用通知提醒`)
+  }, [pip, onToast])
 
   const fireCue = useCallback(() => {
     // 页面不在前台时，这条文案会变成系统通知的正文
@@ -189,8 +227,8 @@ export function WorkoutScreen({
             <div className="row">
               <button className="secondary" onClick={() => onSessionChange((s) => addRest(s, 15))}>+15 秒</button>
               <button className="secondary" onClick={() => onSessionChange((s) => addRest(s, 30))}>+30 秒</button>
-              <button className="secondary" onClick={onNotify}>
-                {notifyReady ? '🔔 测试' : '🔔 开通知'}
+              <button className="secondary" onClick={() => void togglePip()}>
+                {pip.active ? '📺 关闭' : '📺 小窗'}
               </button>
             </div>
           </>
@@ -203,6 +241,9 @@ export function WorkoutScreen({
               onClick={() => onSessionChange((s) => undo(s, Date.now()))}
             >
               ↩ 撤销
+            </button>
+            <button className="ghost" onClick={onNotify}>
+              {notifyReady ? '🔔 测试' : '🔔 通知'}
             </button>
             <button
               className="ghost"
