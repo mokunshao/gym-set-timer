@@ -192,16 +192,6 @@ function ExerciseItem({ ex, index, total, autoFocus, progress, onChange, onMove,
           onChange={(e) => onChange({ name: e.target.value })}
           onBlur={() => onChange({ name: ex.name.trim() })}
         />
-        <div className="ex-ops">
-          {progress && (
-            <span className={`ex-progress${progress.complete ? ' ok' : ''}`}>
-              {progress.done}/{ex.sets}
-            </span>
-          )}
-          <button className="icon" onClick={() => onMove(-1)} disabled={index === 0} aria-label="上移">↑</button>
-          <button className="icon" onClick={() => onMove(1)} disabled={index === total - 1} aria-label="下移">↓</button>
-          <button className="icon danger" onClick={onDelete} aria-label="删除">✕</button>
-        </div>
       </div>
       <div className="ex-row nums">
         <label>
@@ -227,6 +217,16 @@ function ExerciseItem({ ex, index, total, autoFocus, progress, onChange, onMove,
         onChange={(e) => onChange({ note: e.target.value })}
         onBlur={() => onChange({ note: ex.note.trim() })}
       />
+      <div className="ex-ops">
+        {progress && (
+          <span className={`ex-progress${progress.complete ? ' ok' : ''}`}>
+            {progress.done}/{ex.sets}
+          </span>
+        )}
+        <button className="icon" onClick={() => onMove(-1)} disabled={index === 0} aria-label="上移">↑</button>
+        <button className="icon" onClick={() => onMove(1)} disabled={index === total - 1} aria-label="下移">↓</button>
+        <button className="icon danger" onClick={onDelete} aria-label="删除">✕</button>
+      </div>
     </li>
   )
 }
