@@ -88,10 +88,12 @@ async function schedule(req: Request, env: Env): Promise<Response> {
 }
 
 async function cancel(req: Request, env: Env): Promise<Response> {
-  const payload = (await req.json()) as { subscription?: unknown }
+  const payload = (await req.json()) as { subscription?: unknown; endAt?: unknown }
   if (!isSubscription(payload.subscription)) return fail('subscription 不完整')
+  const endAt = Number(payload.endAt)
+  const query = Number.isFinite(endAt) && endAt > 0 ? `?endAt=${endAt}` : ''
   await env.REST_ALARM.get(env.REST_ALARM.idFromName(hashName(payload.subscription.endpoint))).fetch(
-    'https://alarm/cancel',
+    `https://alarm/cancel${query}`,
     { method: 'POST' },
   )
   return json({ ok: true })

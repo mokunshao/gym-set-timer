@@ -9,7 +9,11 @@ import type { Exercise, Session } from '../types'
  */
 export function useRestPush(session: Session | null, plan: Exercise[]) {
   const [subscription, setSubscription] = useState<PushSubscriptionJson | null>(null)
-  const lastSynced = useRef('')
+  const [tick, setTick] = useState(0)
+  /** 已经成功同步过的状态，避免重复请求 */
+  const synced = useRef<string | null>(null)
+  /** 上一段休息的结束时间，取消时带上它，防止误删新任务 */
+  const lastEndAt = useRef<number | undefined>(undefined)
 
   /** 申请订阅（幂等），返回失败原因用于界面提示 */
   const enable = useCallback(async (): Promise<{ ok: boolean; reason?: string }> => {
@@ -20,17 +24,40 @@ export function useRestPush(session: Session | null, plan: Exercise[]) {
     return { ok: true }
   }, [])
 
-  // 休息状态变化 → 登记 / 取消
-  useEffect(() => {
+  const sync = useCallback(async () => {
     if (!subscription) return
     const resting = session?.phase === 'rest' && session.restEndAt !== null
     const key = resting ? `rest:${session.restEndAt}` : 'idle'
-    if (key === lastSynced.current) return
-    lastSynced.current = key
+    if (synced.current === key) return
 
-    if (resting) void schedulePush(subscription, session.restEndAt!, '休息结束', upNextText(session, plan))
-    else void cancelPush(subscription)
-  }, [session, plan, subscription])
+    if (resting) {
+      lastEndAt.current = session.restEndAt!
+      const result = await schedulePush(
+        subscription,
+        session.restEndAt!,
+        '休息结束',
+        upNextText(session, plan),
+      )
+      // 失败就不记状态，回到前台时会重试
+      if (result === 'ok' || result === 'quota') synced.current = key
+    } else {
+      await cancelPush(subscription, lastEndAt.current)
+      synced.current = key
+    }
+  }, [subscription, session, plan])
+
+  useEffect(() => {
+    void sync()
+  }, [sync, tick])
+
+  // 切走时那次请求可能被系统掐断，回到前台补一次
+  useEffect(() => {
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') setTick((n) => n + 1)
+    }
+    document.addEventListener('visibilitychange', onVisible)
+    return () => document.removeEventListener('visibilitychange', onVisible)
+  }, [])
 
   return { enable, ready: Boolean(subscription), configured: pushConfigured }
 }

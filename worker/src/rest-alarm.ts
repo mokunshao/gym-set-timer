@@ -19,6 +19,10 @@ export class RestAlarm {
     const url = new URL(req.url)
 
     if (url.pathname === '/cancel') {
+      // 带上 endAt：只有当前存的任务就是它时才取消，避免把刚登记的新休息删掉
+      const endAt = Number(url.searchParams.get('endAt') ?? 0)
+      const job = await this.state.storage.get<Job>('job')
+      if (job && endAt > 0 && job.endAt !== endAt) return json({ ok: true, skipped: true })
       await this.state.storage.deleteAll()
       await this.state.storage.deleteAlarm()
       return json({ ok: true, cancelled: true })

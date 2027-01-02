@@ -77,7 +77,7 @@ export async function subscribePush(): Promise<SubscribeResult> {
   }
 }
 
-/** 登记一条到点推送 */
+/** 登记一条到点推送；切走 App 时请求容易被系统掐断，所以带 keepalive 并重试一次 */
 export async function schedulePush(
   subscription: PushSubscriptionJson,
   endAt: number,
@@ -85,27 +85,38 @@ export async function schedulePush(
   body: string,
 ): Promise<ScheduleResult> {
   if (!pushConfigured) return 'error'
-  try {
+  const send = async (): Promise<ScheduleResult> => {
     const res = await fetch(`${API}/schedule`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ subscription, endAt, title, body }),
+      keepalive: true,
     })
     if (res.status === 429) return 'quota'
     return res.ok ? 'ok' : 'error'
-  } catch {
-    return 'error'
   }
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const result = await send()
+      if (result !== 'error') return result
+    } catch {
+      // 网络抖动 / 页面被挂起，稍后重试
+    }
+    if (attempt === 0) await new Promise((r) => setTimeout(r, 600))
+  }
+  return 'error'
 }
 
-/** 取消已登记的推送（跳过休息、结束训练等） */
-export async function cancelPush(subscription: PushSubscriptionJson): Promise<void> {
+/** 取消已登记的推送；带上 endAt，避免误删刚登记的新一段休息 */
+export async function cancelPush(subscription: PushSubscriptionJson, endAt?: number): Promise<void> {
   if (!pushConfigured) return
+  const query = Number.isFinite(endAt) && endAt ? `?endAt=${endAt}` : ''
   try {
-    await fetch(`${API}/cancel`, {
+    await fetch(`${API}/cancel${query}`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ subscription }),
+      body: JSON.stringify({ subscription, endAt }),
+      keepalive: true,
     })
   } catch {
     // 取消失败无所谓：到点最多多一条提醒
