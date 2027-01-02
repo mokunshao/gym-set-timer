@@ -1,5 +1,5 @@
 import { fmtElapsed } from '../parser'
-import { summarize } from '../session'
+import { completedSets, summarize } from '../session'
 import type { Exercise, Session } from '../types'
 
 interface DoneScreenProps {
@@ -7,9 +7,11 @@ interface DoneScreenProps {
   session: Session
   onAgain: () => void
   onEdit: () => void
+  /** 计划里再加动作，接着这次训练继续 */
+  onAddMore: () => void
 }
 
-export function DoneScreen({ plan, session, onAgain, onEdit }: DoneScreenProps) {
+export function DoneScreen({ plan, session, onAgain, onEdit, onAddMore }: DoneScreenProps) {
   const end = session.finishedAt ?? Date.now()
   const rows = summarize(session, plan)
 
@@ -19,7 +21,7 @@ export function DoneScreen({ plan, session, onAgain, onEdit }: DoneScreenProps) 
         <div className="done-emoji">🎉</div>
         <h2>训练完成</h2>
         <div className="done-stats">
-          总用时 {fmtElapsed(end - session.startedAt)} · 完成 {session.doneCount} 组
+          总用时 {fmtElapsed(end - session.startedAt)} · 完成 {completedSets(session, plan)} 组
         </div>
         <div className="done-list">
           {rows.map((r, i) => {
@@ -39,7 +41,10 @@ export function DoneScreen({ plan, session, onAgain, onEdit }: DoneScreenProps) 
       </main>
       <footer className="bottombar">
         <button className="primary" onClick={onAgain}>再来一次</button>
-        <button className="secondary" onClick={onEdit}>修改计划</button>
+        <div className="row">
+          <button className="secondary" onClick={onAddMore}>＋ 加动作继续</button>
+          <button className="secondary" onClick={onEdit}>修改计划</button>
+        </div>
       </footer>
     </section>
   )

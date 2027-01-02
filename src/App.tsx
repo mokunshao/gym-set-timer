@@ -4,13 +4,15 @@ import { PlanScreen } from './components/PlanScreen'
 import { Toast, type ToastState } from './components/Toast'
 import { WorkoutScreen } from './components/WorkoutScreen'
 import { useAudioCue, vibrate } from './hooks/useAudioCue'
-import { createSession } from './session'
+import { createSession, planProgress, resume, syncPlan } from './session'
 import { loadState, saveState } from './storage'
-import type { AppState } from './types'
+import type { AppState, Exercise } from './types'
 
 export default function App() {
   const [state, setState] = useState<AppState>(loadState)
   const [toast, setToast] = useState<ToastState | null>(null)
+  // 训练中也可以回到计划页加动作，改完再回来接着练
+  const [editingPlan, setEditingPlan] = useState(false)
   const { unlock, beep } = useAudioCue()
 
   // 任何状态变化都立即落盘，误关页面 / 刷新不丢进度
@@ -27,7 +29,11 @@ export default function App() {
   }, [notify, state.session])
 
   const session = state.session
-  const screen = !session ? 'plan' : session.phase === 'done' ? 'done' : 'workout'
+  const screen = !session || editingPlan ? 'plan' : session.phase === 'done' ? 'done' : 'workout'
+  const progress = session && screen === 'plan' ? planProgress(session, state.plan) : null
+  const remaining = session ? planProgress(session, state.plan).filter((p) => !p.complete).length : 0
+  const backLabel =
+    session?.phase === 'done' ? (remaining ? '继续训练' : '查看训练总结') : '返回训练'
 
   const start = () => {
     if (!state.plan.length) {
@@ -35,7 +41,23 @@ export default function App() {
       return
     }
     unlock()
-    setState((s) => ({ ...s, session: createSession(Date.now()) }))
+    setEditingPlan(false)
+    setState((s) => ({ ...s, session: createSession(Date.now(), s.plan) }))
+  }
+
+  // 训练中改计划：进度按动作 id 关联，增删动作不会错位，只校正一下当前动作
+  const changePlan = (plan: Exercise[]) =>
+    setState((s) => ({
+      ...s,
+      plan,
+      session: s.session ? syncPlan(s.session, plan, Date.now()) : null,
+    }))
+
+  const backToTraining = () => {
+    setEditingPlan(false)
+    setState((s) =>
+      s.session?.phase === 'done' ? { ...s, session: resume(s.session, s.plan, Date.now()) } : s,
+    )
   }
 
   const cue = () => {
@@ -49,9 +71,12 @@ export default function App() {
         <PlanScreen
           plan={state.plan}
           templates={state.templates}
-          onPlanChange={(plan) => setState((s) => ({ ...s, plan }))}
+          progress={progress}
+          onPlanChange={changePlan}
           onTemplatesChange={(templates) => setState((s) => ({ ...s, templates }))}
           onStart={start}
+          onBack={session ? backToTraining : undefined}
+          backLabel={backLabel}
           notify={notify}
         />
       )}
@@ -62,6 +87,7 @@ export default function App() {
           session={session}
           onSessionChange={(updater) => setState((s) => (s.session ? { ...s, session: updater(s.session) } : s))}
           onCue={cue}
+          onOpenPlan={() => setEditingPlan(true)}
         />
       )}
 
@@ -71,6 +97,7 @@ export default function App() {
           session={session}
           onAgain={start}
           onEdit={() => setState((s) => ({ ...s, session: null }))}
+          onAddMore={() => setEditingPlan(true)}
         />
       )}
 

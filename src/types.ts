@@ -20,15 +20,17 @@ export interface Template {
 }
 
 export type HistoryEntry =
-  | { t: 'set'; ex: number; set: number }
-  | { t: 'skip'; ex: number; set: number }
+  | { t: 'set'; exId: string }
+  | { t: 'skip'; exId: string }
 
-/** 一次训练会话。phase 为 'done' 时 finishedAt 非空 */
+/**
+ * 一次训练会话。phase 为 'done' 时 finishedAt 非空。
+ * 进度不按下标顺序保存，而是按动作 id 记录：动作可以任意顺序做，
+ * 计划也可以在训练中增删，最终所有动作都完成 / 跳过才算结束。
+ */
 export interface Session {
-  /** 当前动作在 plan 中的下标 */
-  exIdx: number
-  /** 当前动作已完成的组数 */
-  setIdx: number
+  /** 当前正在做的动作 id */
+  activeExId: string
   phase: 'ready' | 'rest' | 'done'
   /** 休息结束的时间戳（ms），仅 rest 阶段有值 */
   restEndAt: number | null
@@ -40,8 +42,7 @@ export interface Session {
   readySince: number
   startedAt: number
   finishedAt: number | null
-  /** 累计完成的组数 */
-  doneCount: number
+  /** 打卡记录，每个动作的完成组数 / 是否跳过都由它推导 */
   history: HistoryEntry[]
 }
 

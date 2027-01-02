@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { createExercise, EXERCISE_NAMES, parsePlanText } from '../parser'
+import type { PlanProgress } from '../session'
 import type { Exercise, Template } from '../types'
 import { DEFAULT_REST, LIMITS } from '../types'
 import { NumberField } from './NumberField'
@@ -12,9 +13,16 @@ interface PlanScreenProps {
   onTemplatesChange: (templates: Template[]) => void
   onStart: () => void
   notify: (msg: string) => void
+  /** 训练中回到计划页时传入；不传则底部显示「开始训练」 */
+  onBack?: () => void
+  backLabel?: string
+  /** 训练中每个动作的进度，用于显示 2/4 */
+  progress?: PlanProgress[] | null
 }
 
-export function PlanScreen({ plan, templates, onPlanChange, onTemplatesChange, onStart, notify }: PlanScreenProps) {
+export function PlanScreen({
+  plan, templates, onPlanChange, onTemplatesChange, onStart, notify, onBack, backLabel, progress,
+}: PlanScreenProps) {
   const [showTemplates, setShowTemplates] = useState(false)
   const [justAddedId, setJustAddedId] = useState<string | null>(null)
   const [bulkOpen, setBulkOpen] = useState(false)
@@ -60,7 +68,7 @@ export function PlanScreen({ plan, templates, onPlanChange, onTemplatesChange, o
   return (
     <section className="screen">
       <header className="topbar">
-        <h1>今日计划</h1>
+        <h1>{onBack ? '训练计划' : '今日计划'}</h1>
         <button className="ghost" onClick={() => setShowTemplates(true)}>模板</button>
       </header>
 
@@ -73,6 +81,7 @@ export function PlanScreen({ plan, templates, onPlanChange, onTemplatesChange, o
               index={i}
               total={plan.length}
               autoFocus={ex.id === justAddedId}
+              progress={progress?.find((p) => p.ex.id === ex.id) ?? null}
               onChange={(patch) => update(ex.id, patch)}
               onMove={(dir) => move(i, dir)}
               onDelete={() => remove(ex.id)}
@@ -100,9 +109,16 @@ export function PlanScreen({ plan, templates, onPlanChange, onTemplatesChange, o
       </main>
 
       <footer className="bottombar">
-        <button className="primary" onClick={onStart} disabled={plan.length === 0}>
-          {plan.length ? `开始训练 · ${plan.length} 个动作` : '开始训练'}
-        </button>
+        {onBack ? (
+          <>
+            <button className="primary" onClick={onBack}>{backLabel ?? '返回训练'}</button>
+            <div className="hint center-hint">改动立即生效，点上面按钮回到训练</div>
+          </>
+        ) : (
+          <button className="primary" onClick={onStart} disabled={plan.length === 0}>
+            {plan.length ? `开始训练 · ${plan.length} 个动作` : '开始训练'}
+          </button>
+        )}
       </footer>
 
       <datalist id="exercise-names">
@@ -144,12 +160,13 @@ interface ExerciseItemProps {
   index: number
   total: number
   autoFocus: boolean
+  progress: PlanProgress | null
   onChange: (patch: Partial<Exercise>) => void
   onMove: (dir: -1 | 1) => void
   onDelete: () => void
 }
 
-function ExerciseItem({ ex, index, total, autoFocus, onChange, onMove, onDelete }: ExerciseItemProps) {
+function ExerciseItem({ ex, index, total, autoFocus, progress, onChange, onMove, onDelete }: ExerciseItemProps) {
   const nameRef = useRef<HTMLInputElement>(null)
 
   // 新添加的动作：滚动到可见并聚焦名称输入框
@@ -176,6 +193,11 @@ function ExerciseItem({ ex, index, total, autoFocus, onChange, onMove, onDelete 
           onBlur={() => onChange({ name: ex.name.trim() })}
         />
         <div className="ex-ops">
+          {progress && (
+            <span className={`ex-progress${progress.complete ? ' ok' : ''}`}>
+              {progress.done}/{ex.sets}
+            </span>
+          )}
           <button className="icon" onClick={() => onMove(-1)} disabled={index === 0} aria-label="上移">↑</button>
           <button className="icon" onClick={() => onMove(1)} disabled={index === total - 1} aria-label="下移">↓</button>
           <button className="icon danger" onClick={onDelete} aria-label="删除">✕</button>

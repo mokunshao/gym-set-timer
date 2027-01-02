@@ -107,7 +107,14 @@ main { flex: 1 1 auto; overflow-y: auto; }
   padding: 9px 12px; outline: none;
 }
 .ex-name:focus { border-color: var(--go); }
-.ex-ops { display: flex; gap: 4px; }
+.ex-ops { display: flex; align-items: center; gap: 4px; }
+.ex-progress {
+  flex: 0 0 auto; margin-right: 4px;
+  font-size: 13px; font-weight: 700; color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.ex-progress.ok { color: var(--go); }
+.center-hint { text-align: center; }
 .ex-row.nums label {
   flex: 1 1 0; min-width: 0; display: flex; align-items: center; justify-content: center; gap: 5px;
   font-size: 13px; color: var(--muted); white-space: nowrap;
@@ -156,6 +163,26 @@ textarea.text-input { min-height: 150px; resize: vertical; line-height: 1.6; }
   min-width: 56px; text-align: right; font-size: 15px; color: var(--muted);
   font-variant-numeric: tabular-nums;
 }
+/* 动作切换条：器械被占用时点一下就换动作 */
+.ex-strip {
+  flex: 0 0 auto; display: flex; gap: 8px; overflow-x: auto;
+  padding: 6px 12px 4px; scrollbar-width: none;
+}
+.ex-strip::-webkit-scrollbar { display: none; }
+.chip {
+  flex: 0 0 auto; display: flex; align-items: center; gap: 6px;
+  min-height: 36px; padding: 0 12px; border-radius: 999px;
+  background: var(--surface); border: 1px solid var(--line);
+  color: var(--muted); font-size: 13px; font-weight: 600; white-space: nowrap;
+}
+.chip:active { filter: brightness(1.2); }
+.chip.active { background: var(--surface2); border-color: var(--go); color: var(--text); }
+.app[data-phase="rest"] .chip.active { border-color: var(--rest); }
+.chip.done { color: var(--go); border-color: rgba(182, 240, 58, .3); opacity: .7; }
+.chip:disabled { opacity: .45; }
+.chip-num { font-variant-numeric: tabular-nums; }
+.chip.add { border-style: dashed; color: var(--muted); }
+
 .note-wrap { flex: 0 0 auto; text-align: center; padding: 6px 16px 0; }
 .note-wrap span {
   display: inline-block; font-size: 14px; color: var(--rest);

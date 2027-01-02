@@ -1,5 +1,5 @@
 import { normalizeExercise } from './parser'
-import type { AppState, Session, Template } from './types'
+import type { AppState, Exercise, HistoryEntry, Session, Template } from './types'
 
 const STORAGE_KEY = 'gymSetTimer.v1'
 
@@ -16,19 +16,21 @@ const SAMPLE_PLAN = [
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null
 
 /** 校验恢复的会话是否仍可用；已完成的训练返回 null（下次打开从计划页开始） */
-function reviveSession(raw: unknown, planLength: number): Session | null {
+function reviveSession(raw: unknown, plan: Exercise[]): Session | null {
   if (!isObj(raw) || !Array.isArray(raw.history)) return null
   if (raw.phase !== 'ready' && raw.phase !== 'rest') return null
-  const exIdx = raw.exIdx
-  const setIdx = raw.setIdx
-  if (typeof exIdx !== 'number' || typeof setIdx !== 'number') return null
-  if (exIdx < 0 || exIdx >= planLength || setIdx < 0) return null
   if (raw.phase === 'rest' && typeof raw.restEndAt !== 'number') return null
+  if (!plan.length) return null
 
+  const ids = new Set(plan.map((e) => e.id))
+  const history = raw.history.filter(
+    (h): h is HistoryEntry =>
+      isObj(h) && (h.t === 'set' || h.t === 'skip') && typeof h.exId === 'string' && ids.has(h.exId),
+  )
   const num = (v: unknown, fallback: number) => (typeof v === 'number' ? v : fallback)
   return {
-    exIdx,
-    setIdx,
+    activeExId:
+      typeof raw.activeExId === 'string' && ids.has(raw.activeExId) ? raw.activeExId : plan[0]!.id,
     phase: raw.phase,
     restEndAt: raw.phase === 'rest' ? (raw.restEndAt as number) : null,
     restMs: num(raw.restMs, 0),
@@ -36,11 +38,7 @@ function reviveSession(raw: unknown, planLength: number): Session | null {
     readySince: num(raw.readySince, 0),
     startedAt: num(raw.startedAt, Date.now()),
     finishedAt: null,
-    doneCount: num(raw.doneCount, 0),
-    history: raw.history.filter(
-      (h): h is Session['history'][number] =>
-        isObj(h) && (h.t === 'set' || h.t === 'skip') && typeof h.ex === 'number' && typeof h.set === 'number',
-    ),
+    history,
   }
 }
 
@@ -68,7 +66,7 @@ export function loadState(): AppState {
         if (Array.isArray(saved.templates)) {
           state.templates = saved.templates.map(reviveTemplate).filter((t): t is Template => t !== null)
         }
-        state.session = reviveSession(saved.session, state.plan.length)
+        state.session = reviveSession(saved.session, state.plan)
       }
     }
   } catch (e) {
