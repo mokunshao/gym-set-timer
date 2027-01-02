@@ -16,9 +16,15 @@ interface WorkoutScreenProps {
   onCue: (message: string) => void
   /** 回计划页添加 / 调整动作 */
   onOpenPlan: () => void
+  /** 通知自检 / 申请权限的入口 */
+  onNotify: () => void
+  /** 权限已拿到（按钮文案变成「测试」） */
+  notifyReady: boolean
 }
 
-export function WorkoutScreen({ plan, session, onSessionChange, onCue, onOpenPlan }: WorkoutScreenProps) {
+export function WorkoutScreen({
+  plan, session, onSessionChange, onCue, onOpenPlan, onNotify, notifyReady,
+}: WorkoutScreenProps) {
   const now = useNow(true)
   useWakeLock(true)
 
@@ -183,6 +189,9 @@ export function WorkoutScreen({ plan, session, onSessionChange, onCue, onOpenPla
             <div className="row">
               <button className="secondary" onClick={() => onSessionChange((s) => addRest(s, 15))}>+15 秒</button>
               <button className="secondary" onClick={() => onSessionChange((s) => addRest(s, 30))}>+30 秒</button>
+              <button className="secondary" onClick={onNotify}>
+                {notifyReady ? '🔔 测试' : '🔔 开通知'}
+              </button>
             </div>
           </>
         )}

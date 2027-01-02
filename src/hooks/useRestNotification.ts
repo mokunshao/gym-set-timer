@@ -4,9 +4,9 @@ import { useCallback, useEffect, useState } from 'react'
 const supported = typeof window !== 'undefined' && 'Notification' in window
 
 /**
- * 休息结束的系统通知。只有页面不在前台时才弹（正在看着屏幕就只响铃，不打扰）。
- * 注意：浏览器把后台页面的定时器挂起时（手机锁屏 / 切走后被冻结），
- * 通知也无法准时触发，需要服务端推送才能保证送达。
+ * 休息结束的系统通知：只要拿到权限就每次都推，不判断页面是否在前台。
+ * 注意：浏览器把页面挂起时（手机锁屏 / 切走后被冻结），通知也无法准时触发，
+ * 需要服务端推送才能保证送达。
  */
 export function useRestNotification() {
   const [permission, setPermission] = useState<NotificationPermission>(() =>
@@ -35,17 +35,16 @@ export function useRestNotification() {
 
   const notify = useCallback(async (title: string, body: string): Promise<boolean> => {
     if (!supported || Notification.permission !== 'granted') return false
-    // 页面可见且窗口有焦点 = 用户正在看计时器，只响铃；否则（切走 / 最小化 / 被别的窗口盖住）推通知
-    if (document.visibilityState === 'visible' && document.hasFocus()) return false
     const options: NotificationOptions = {
       body,
       icon: './icons/icon-192.png',
       badge: './icons/icon-192.png',
       tag: 'rest-end',
-      silent: true, // 页面自己已经响铃，避免吵两遍
+      // 页面被挂起时铃声响不起来，就让通知留着别自动消失
+      requireInteraction: true,
     }
     try {
-      const reg = await navigator.serviceWorker?.getRegistration()
+      const reg = await activeRegistration()
       if (reg) await reg.showNotification(title, options)
       else new Notification(title, options)
       return true
@@ -55,4 +54,15 @@ export function useRestNotification() {
   }, [])
 
   return { supported, permission, request, notify }
+}
+
+/** 拿一个已激活的 Service Worker；刚打开页面时它可能还没注册好，等一小会儿 */
+async function activeRegistration(): Promise<ServiceWorkerRegistration | undefined> {
+  if (!('serviceWorker' in navigator)) return undefined
+  const reg = await navigator.serviceWorker.getRegistration()
+  if (reg?.active) return reg
+  return Promise.race<ServiceWorkerRegistration | undefined>([
+    navigator.serviceWorker.ready,
+    new Promise<undefined>((resolve) => setTimeout(() => resolve(undefined), 1500)),
+  ])
 }

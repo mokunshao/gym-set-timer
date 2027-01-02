@@ -39,13 +39,32 @@ export default function App() {
   const backLabel =
     session?.phase === 'done' ? (remaining ? '继续训练' : '查看训练总结') : '返回训练'
 
+  /** 通知自检 / 开权限：权限已有时发一条测试通知，没有时去申请 */
+  const enableNotify = () => {
+    if (!notifySupported) {
+      notify('当前浏览器不支持通知；iOS 需要先「添加到主屏幕」再打开')
+      return
+    }
+    if (notifyPermission === 'granted') {
+      void notifyRestEnd('测试通知', '休息结束时就会这样提醒你').then((ok) =>
+        notify(ok ? '已发送测试通知' : '发送失败：检查系统或浏览器的通知设置'),
+      )
+      return
+    }
+    void requestNotify().then((p) => {
+      if (p === 'granted') notify('已开启通知，休息结束会推送')
+      else if (p === 'denied') notify('通知被浏览器拒绝，需要在站点设置里手动允许')
+      else notify('没有拿到通知权限')
+    })
+  }
+
   const start = () => {
     if (!state.plan.length) {
       notify('请先添加动作')
       return
     }
     unlock()
-    // 开始训练是用户手势，顺手要一次通知权限：休息结束时人不在页面上也能收到提醒
+    // 开始训练是用户手势，顺手要一次通知权限
     if (notifySupported && notifyPermission === 'default') {
       void requestNotify().then((p) => {
         if (p === 'granted') notify('休息结束时会推送通知提醒')
@@ -73,7 +92,6 @@ export default function App() {
   const cue = (message: string) => {
     beep()
     vibrate([200, 100, 200, 100, 400])
-    // 用户没在看页面时再弹系统通知，正看着就只响铃
     void notifyRestEnd('休息结束', message)
   }
 
@@ -100,6 +118,8 @@ export default function App() {
           onSessionChange={(updater) => setState((s) => (s.session ? { ...s, session: updater(s.session) } : s))}
           onCue={cue}
           onOpenPlan={() => setEditingPlan(true)}
+          onNotify={enableNotify}
+          notifyReady={notifySupported && notifyPermission === 'granted'}
         />
       )}
 
