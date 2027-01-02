@@ -49,14 +49,8 @@ export default function App() {
       return
     }
     const granted = () => {
-      void restPush.enable().then((pushOk) =>
-        notify(
-          pushOk
-            ? '已开启后台推送，切到别的 app 也会提醒'
-            : restPush.configured
-              ? '后台推送订阅失败，先用本地通知（页面活着时才提醒）'
-              : '已开启本地通知（未配置推送服务，切走后可能收不到）',
-        ),
+      void restPush.enable().then((r) =>
+        notify(r.ok ? '已开启后台推送，切到别的 app 也会提醒' : `后台推送没开启：${r.reason ?? '未知原因'}`),
       )
     }
     if (notifyPermission === 'granted') {

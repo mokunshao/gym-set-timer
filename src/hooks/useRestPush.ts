@@ -11,13 +11,13 @@ export function useRestPush(session: Session | null, plan: Exercise[]) {
   const [subscription, setSubscription] = useState<PushSubscriptionJson | null>(null)
   const lastSynced = useRef('')
 
-  /** 申请订阅（幂等），返回是否成功 */
-  const enable = useCallback(async () => {
-    if (!pushConfigured) return false
-    const sub = await subscribePush()
-    if (!sub) return false
-    setSubscription(sub)
-    return true
+  /** 申请订阅（幂等），返回失败原因用于界面提示 */
+  const enable = useCallback(async (): Promise<{ ok: boolean; reason?: string }> => {
+    if (!pushConfigured) return { ok: false, reason: '没有配置推送服务地址' }
+    const result = await subscribePush()
+    if (!result.ok) return { ok: false, reason: result.reason }
+    setSubscription(result.subscription)
+    return { ok: true }
   }, [])
 
   // 休息状态变化 → 登记 / 取消

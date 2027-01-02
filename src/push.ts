@@ -14,6 +14,16 @@ export interface PushSubscriptionJson {
 
 export type ScheduleResult = 'ok' | 'quota' | 'error'
 
+export type SubscribeResult =
+  | { ok: true; subscription: PushSubscriptionJson }
+  | { ok: false; reason: string }
+
+const withTimeout = <T,>(promise: Promise<T>, ms: number, message: string): Promise<T> =>
+  Promise.race([
+    promise,
+    new Promise<T>((_, reject) => setTimeout(() => reject(new Error(message)), ms)),
+  ])
+
 function toJson(sub: PushSubscription): PushSubscriptionJson | null {
   const json = sub.toJSON()
   const { endpoint, keys } = json
@@ -30,17 +40,18 @@ function fromBase64Url(input: string): Uint8Array<ArrayBuffer> {
   return out
 }
 
-/** 订阅后台推送；需要已有通知权限，失败返回 null */
-export async function subscribePush(): Promise<PushSubscriptionJson | null> {
-  if (!pushConfigured) return null
-  if (!('serviceWorker' in navigator) || !('PushManager' in window)) return null
+/** 订阅后台推送；失败时把具体原因带回去，方便在界面上说清楚为什么不能用 */
+export async function subscribePush(): Promise<SubscribeResult> {
+  if (!pushConfigured) return { ok: false, reason: '没有配置推送服务地址' }
+  if (!('serviceWorker' in navigator)) return { ok: false, reason: '浏览器不支持 Service Worker' }
+  if (!('PushManager' in window)) return { ok: false, reason: '浏览器不支持 Web Push' }
   try {
-    const reg = await navigator.serviceWorker.ready
+    const reg = await withTimeout(navigator.serviceWorker.ready, 6000, 'Service Worker 迟迟没有就绪')
 
-    const res = await fetch(`${API}/vapid`)
-    if (!res.ok) return null
+    const res = await withTimeout(fetch(`${API}/vapid`), 8000, '连不上推送服务')
+    if (!res.ok) return { ok: false, reason: `推送服务返回 ${res.status}` }
     const { key } = (await res.json()) as { key?: string }
-    if (!key) return null
+    if (!key) return { ok: false, reason: '推送服务没有返回公钥' }
     const serverKey = fromBase64Url(key)
 
     const existing = await reg.pushManager.getSubscription()
@@ -48,17 +59,21 @@ export async function subscribePush(): Promise<PushSubscriptionJson | null> {
       // 服务端换过 VAPID 密钥时，旧订阅会让 subscribe 抛错，先退订再重订
       const current = existing.options?.applicationServerKey
       const currentB64 = current ? btoa(String.fromCharCode(...new Uint8Array(current))) : ''
-      if (currentB64 === btoa(String.fromCharCode(...serverKey))) return toJson(existing)
+      if (currentB64 === btoa(String.fromCharCode(...serverKey))) {
+        const json = toJson(existing)
+        return json ? { ok: true, subscription: json } : { ok: false, reason: '旧订阅数据不完整' }
+      }
       await existing.unsubscribe()
     }
 
-    const sub = await reg.pushManager.subscribe({
-      userVisibleOnly: true,
-      applicationServerKey: serverKey,
-    })
-    return toJson(sub)
-  } catch {
-    return null
+    const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: serverKey })
+    const json = toJson(sub)
+    if (!json) return { ok: false, reason: '订阅数据缺少 endpoint 或 keys' }
+    return { ok: true, subscription: json }
+  } catch (e) {
+    // 常见原因：浏览器关闭了推送服务（如 Brave 默认关闭）、iOS 未添加到主屏幕、系统级限制
+    console.warn('[push] 订阅失败', e)
+    return { ok: false, reason: e instanceof Error ? e.message : String(e) }
   }
 }
 
