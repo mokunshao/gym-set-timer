@@ -36,17 +36,25 @@ export async function subscribePush(): Promise<PushSubscriptionJson | null> {
   if (!('serviceWorker' in navigator) || !('PushManager' in window)) return null
   try {
     const reg = await navigator.serviceWorker.ready
-    const existing = await reg.pushManager.getSubscription()
-    if (existing) return toJson(existing)
 
     const res = await fetch(`${API}/vapid`)
     if (!res.ok) return null
     const { key } = (await res.json()) as { key?: string }
     if (!key) return null
+    const serverKey = fromBase64Url(key)
+
+    const existing = await reg.pushManager.getSubscription()
+    if (existing) {
+      // 服务端换过 VAPID 密钥时，旧订阅会让 subscribe 抛错，先退订再重订
+      const current = existing.options?.applicationServerKey
+      const currentB64 = current ? btoa(String.fromCharCode(...new Uint8Array(current))) : ''
+      if (currentB64 === btoa(String.fromCharCode(...serverKey))) return toJson(existing)
+      await existing.unsubscribe()
+    }
 
     const sub = await reg.pushManager.subscribe({
       userVisibleOnly: true,
-      applicationServerKey: fromBase64Url(key),
+      applicationServerKey: serverKey,
     })
     return toJson(sub)
   } catch {
