@@ -103,3 +103,23 @@ self.addEventListener('notificationclick', (event) => {
       }),
   )
 })
+
+// 服务端推送：即使页面被系统挂起，这条也由浏览器直接唤醒 SW 处理
+self.addEventListener('push', (event) => {
+  let data = {}
+  try {
+    data = event.data ? event.data.json() : {}
+  } catch {
+    data = {}
+  }
+  event.waitUntil(
+    self.registration.showNotification(data.title || '休息结束', {
+      body: data.body || '可以开始下一组了',
+      icon: './icons/icon-192.png',
+      badge: './icons/icon-192.png',
+      tag: 'rest-end',
+      requireInteraction: true,
+      data: { url: new URL('./', self.registration.scope).href },
+    }),
+  )
+})

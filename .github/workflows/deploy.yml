@@ -35,6 +35,9 @@ jobs:
 
       - name: Build（含 tsc 类型检查）
         run: npm run build
+        env:
+          # 服务端推送地址；在仓库 Settings → Variables 里配置，不配则只启用本地通知
+          VITE_PUSH_API: ${{ vars.VITE_PUSH_API }}
 
       # 需要 repo secret：CLOUDFLARE_API_TOKEN（Account → Cloudflare Pages → Edit）
       - name: Deploy to Cloudflare Pages

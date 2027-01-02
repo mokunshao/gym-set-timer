@@ -1,0 +1,24 @@
+# 休息结束的服务端推送（Web Push）
+# 部署：npx wrangler deploy --config worker/wrangler.toml
+name = "gym-set-timer-push"
+main = "src/index.ts"
+compatibility_date = "2026-12-01"
+
+# 免费计划只能用 SQLite 后端的 Durable Object
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["RestAlarm", "Quota"]
+
+[durable_objects]
+bindings = [
+  { name = "REST_ALARM", class_name = "RestAlarm" },
+  { name = "QUOTA", class_name = "Quota" },
+]
+
+[vars]
+# 每天最多登记多少条推送；超过就自动停，前端退化为只响铃
+DAILY_PUSH_LIMIT = "500"
+# VAPID_SUBJECT / VAPID_PUBLIC_KEY / VAPID_PRIVATE_KEY 用 wrangler secret 配置：
+#   npx wrangler secret put VAPID_SUBJECT --config worker/wrangler.toml
+#   npx wrangler secret put VAPID_PUBLIC_KEY --config worker/wrangler.toml
+#   npx wrangler secret put VAPID_PRIVATE_KEY --config worker/wrangler.toml
