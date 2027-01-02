@@ -211,6 +211,15 @@ export function exerciseSpec(ex: Exercise): string {
   return `${ex.sets} 组 × ${ex.reps} 个`
 }
 
+/** 休息中提示下一步做什么（可能已经换到另一个动作了） */
+export function upNextText(s: Session, plan: Exercise[]): string {
+  const target = nextTarget(s, plan)
+  if (!target) return '全部动作已完成'
+  const done = planProgress(s, plan).find((p) => p.ex.id === target.id)?.done ?? 0
+  if (target.id === s.activeExId) return `下一组：第 ${done + 1} 组 · ${target.reps} 个`
+  return `下一个动作：${exerciseLabel(target)} · ${exerciseSpec(target)}`
+}
+
 /** 完成页的每个动作统计 */
 export function summarize(s: Session, plan: Exercise[]): SummaryRow[] {
   return planProgress(s, plan).map((p) => ({

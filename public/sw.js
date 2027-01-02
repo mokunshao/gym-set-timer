@@ -88,3 +88,18 @@ self.addEventListener('fetch', (event) => {
   }
   event.respondWith(staleWhileRevalidate(request))
 })
+
+// 点系统通知（休息结束提醒）回到页面
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close()
+  event.waitUntil(
+    self.clients
+      .matchAll({ type: 'window', includeUncontrolled: true })
+      .then((clients) => {
+        for (const client of clients) {
+          if ('focus' in client) return client.focus()
+        }
+        return self.clients.openWindow(new URL('./', self.registration.scope).href)
+      }),
+  )
+})

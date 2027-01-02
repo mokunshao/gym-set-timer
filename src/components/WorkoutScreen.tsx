@@ -2,8 +2,8 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNow } from '../hooks/useNow'
 import { useWakeLock } from '../hooks/useWakeLock'
 import {
-  addRest, advance, completeSet, exerciseLabel, exerciseSpec, finish, nextTarget, planProgress,
-  skipExercise, skipRest, switchExercise, undo,
+  addRest, advance, completeSet, exerciseLabel, finish, planProgress, skipExercise, skipRest,
+  switchExercise, undo, upNextText,
 } from '../session'
 import { fmtClock, fmtElapsed } from '../parser'
 import type { Exercise, Session } from '../types'
@@ -12,8 +12,8 @@ interface WorkoutScreenProps {
   plan: Exercise[]
   session: Session
   onSessionChange: (updater: (s: Session) => Session) => void
-  /** 休息结束时的提示（响铃 + 震动） */
-  onCue: () => void
+  /** 休息结束时的提示（响铃 + 震动 + 不在前台时的系统通知），参数是通知正文 */
+  onCue: (message: string) => void
   /** 回计划页添加 / 调整动作 */
   onOpenPlan: () => void
 }
@@ -42,7 +42,8 @@ export function WorkoutScreen({ plan, session, onSessionChange, onCue, onOpenPla
   planRef.current = plan
 
   const fireCue = useCallback(() => {
-    onCue()
+    // 页面不在前台时，这条文案会变成系统通知的正文
+    onCue(upNextText(sessionRef.current, planRef.current))
     setFlash(true)
     if (flashTimer.current) clearTimeout(flashTimer.current)
     flashTimer.current = setTimeout(() => setFlash(false), 1200)
@@ -94,13 +95,7 @@ export function WorkoutScreen({ plan, session, onSessionChange, onCue, onOpenPla
   )
 
   // 休息中提示下一步会做什么（动作可能已经换了一个）
-  const target = nextTarget(session, plan)
-  const targetDone = target ? progress.find((p) => p.ex.id === target.id)?.done ?? 0 : 0
-  const nextHint = !target
-    ? '全部动作已完成'
-    : target.id === session.activeExId
-      ? `下一组：第 ${targetDone + 1} 组 · ${target.reps} 个`
-      : `下一个动作：${exerciseLabel(target)} · ${exerciseSpec(target)}`
+  const nextHint = upNextText(session, plan)
 
   return (
     <section className={`screen workout-screen ${flash ? 'flash' : ''}`}>

@@ -4,6 +4,7 @@ import { PlanScreen } from './components/PlanScreen'
 import { Toast, type ToastState } from './components/Toast'
 import { WorkoutScreen } from './components/WorkoutScreen'
 import { useAudioCue, vibrate } from './hooks/useAudioCue'
+import { useRestNotification } from './hooks/useRestNotification'
 import { createSession, planProgress, resume, syncPlan } from './session'
 import { loadState, saveState } from './storage'
 import type { AppState, Exercise } from './types'
@@ -14,6 +15,9 @@ export default function App() {
   // 训练中也可以回到计划页加动作，改完再回来接着练
   const [editingPlan, setEditingPlan] = useState(false)
   const { unlock, beep } = useAudioCue()
+  const {
+    supported: notifySupported, permission: notifyPermission, request: requestNotify, notify: notifyRestEnd,
+  } = useRestNotification()
 
   // 任何状态变化都立即落盘，误关页面 / 刷新不丢进度
   useEffect(() => saveState(state), [state])
@@ -41,6 +45,12 @@ export default function App() {
       return
     }
     unlock()
+    // 开始训练是用户手势，顺手要一次通知权限：休息结束时人不在页面上也能收到提醒
+    if (notifySupported && notifyPermission === 'default') {
+      void requestNotify().then((p) => {
+        if (p === 'granted') notify('休息结束时会推送通知提醒')
+      })
+    }
     setEditingPlan(false)
     setState((s) => ({ ...s, session: createSession(Date.now(), s.plan) }))
   }
@@ -60,9 +70,11 @@ export default function App() {
     )
   }
 
-  const cue = () => {
+  const cue = (message: string) => {
     beep()
     vibrate([200, 100, 200, 100, 400])
+    // 用户没在看页面时再弹系统通知，正看着就只响铃
+    void notifyRestEnd('休息结束', message)
   }
 
   return (
